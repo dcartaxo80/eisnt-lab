@@ -33,10 +33,11 @@ else
 fi
 
 # 2. Utilizador no grupo docker (evita sudo em cada comando)
+NEED_RELOGIN=0
 if ! id -nG "$USER" | grep -qw docker; then
   warn "A adicionar '$USER' ao grupo docker..."
   sudo usermod -aG docker "$USER"
-  warn "Tens de TERMINAR SESSÃO e voltar a entrar (ou reiniciar) para fazer efeito."
+  NEED_RELOGIN=1
 else
   ok "'$USER' já está no grupo docker."
 fi
@@ -46,11 +47,26 @@ sudo ln -sf "$REPO/bin/lab" /usr/local/bin/lab
 sudo chmod +x "$REPO/bin/lab"
 ok "Comando 'lab' instalado."
 
-# 4. Primeiro pull (só o módulo web, o leve)
-warn "A descarregar os alvos web (pode demorar na primeira vez)..."
-docker compose -f "$REPO/modules/web/docker-compose.yml" pull || \
-  warn "O pull falhou — corre 'lab update' quando tiveres melhor rede."
+# 4. Primeiro pull (só o módulo web, o leve) — só se o grupo já estiver ativo
+if [ "$NEED_RELOGIN" -eq 0 ]; then
+  if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
+  warn "A descarregar os alvos web (pode demorar na primeira vez)..."
+  "${DC[@]}" -f "$REPO/modules/web/docker-compose.yml" pull \
+    || warn "O pull falhou — corre 'lab update' quando tiveres melhor rede."
+fi
 
 echo
-ok "Pronto. Testa com:  lab start web   e depois   lab check"
-echo "   (se o docker pedir sudo, termina sessão e volta a entrar primeiro)"
+echo "============================================================"
+if [ "$NEED_RELOGIN" -eq 1 ]; then
+  echo "  QUASE PRONTO — falta UM passo:"
+  echo
+  echo "  TERMINA SESSÃO e volta a entrar (ou reinicia a Kali)."
+  echo "  Sem isso, o Docker vai dar 'permission denied'."
+  echo
+  echo "  Depois de voltares a entrar:"
+else
+  echo "  PRONTO. Para arrancar:"
+fi
+echo "     lab start web      (arranca os alvos)"
+echo "     lab check          (valida e dá a flag)"
+echo "============================================================"
