@@ -14,9 +14,22 @@ echo "== Preparação do laboratório UC01490 =="
 if ! command -v docker >/dev/null 2>&1; then
   warn "Docker não encontrado. A instalar (pede a password de sudo)..."
   sudo apt-get update
-  sudo apt-get install -y docker.io docker-compose-plugin
+  sudo apt-get install -y docker.io
 else
   ok "Docker já instalado."
+fi
+
+# Compose: na Kali/Debian o nome do pacote varia. Tenta o plugin v2 (docker compose),
+# e se não existir cai para o docker-compose clássico (hífen).
+if docker compose version >/dev/null 2>&1; then
+  ok "Docker Compose (plugin v2) disponível."
+elif command -v docker-compose >/dev/null 2>&1; then
+  ok "docker-compose (clássico) disponível."
+else
+  warn "A instalar o Docker Compose..."
+  sudo apt-get install -y docker-compose-v2 2>/dev/null \
+    || sudo apt-get install -y docker-compose \
+    || warn "Não consegui instalar o compose automaticamente — instala à mão: sudo apt install docker-compose"
 fi
 
 # 2. Utilizador no grupo docker (evita sudo em cada comando)
