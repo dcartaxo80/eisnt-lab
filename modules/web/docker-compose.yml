@@ -1,0 +1,58 @@
+# Módulo WEB — sessões 3 e 4 (DVWA, Juice Shop)
+# IMPORTANTE: antes do curso, fixa cada imagem por digest (ver docs/PREPARACAO.md)
+# para que as versões — e as flags "facto descoberto" — sejam iguais em todas as máquinas.
+# Substitui cada ":tag" por "@sha256:<digest>" depois de correres: lab update
+
+networks:
+  labnet:
+    name: eisnt_labnet
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+services:
+  vetra-web:
+    image: ghcr.io/digininja/dvwa:latest   # TODO: fixar por @sha256:<digest>
+    container_name: vetra-web
+    labels: { eisnt.lab: "1" }
+    depends_on: [vetra-db]
+    environment:
+      - DB_SERVER=vetra-db
+    volumes:
+      # Flag lida por command injection: cat /var/www/html/flag.txt
+      - ./flags/dvwa_flag.txt:/var/www/html/flag.txt:ro
+    networks:
+      labnet: { ipv4_address: 172.30.0.10 }
+    restart: unless-stopped
+
+  vetra-db:
+    image: mariadb:10   # TODO: fixar por @sha256:<digest>
+    container_name: vetra-db
+    labels: { eisnt.lab: "1" }
+    environment:
+      - MYSQL_ROOT_PASSWORD=Vetra2026
+      - MYSQL_DATABASE=dvwa
+      - MYSQL_USER=dvwa
+      - MYSQL_PASSWORD=p@ssw0rd
+    networks:
+      labnet: { ipv4_address: 172.30.0.11 }
+    restart: unless-stopped
+
+  vetra-shop:
+    image: bkimminich/juice-shop:latest   # TODO: fixar por @sha256:<digest>
+    container_name: vetra-shop
+    labels: { eisnt.lab: "1" }
+    networks:
+      labnet: { ipv4_address: 172.30.0.20 }
+    restart: unless-stopped
+
+  # Servidor estático só para a flag do "endpoint fantasma" (gobuster)
+  vetra-files:
+    image: nginx:stable
+    container_name: vetra-files
+    labels: { eisnt.lab: "1" }
+    volumes:
+      - ./flags/site:/usr/share/nginx/html:ro
+    networks:
+      labnet: { ipv4_address: 172.30.0.30 }
+    restart: unless-stopped

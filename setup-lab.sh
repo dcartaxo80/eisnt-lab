@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# setup-lab.sh — prepara a Kali para o laboratório UC01490 (correr UMA vez)
+set -euo pipefail
+
+RED=$'\e[31m'; GRN=$'\e[32m'; YEL=$'\e[33m'; CLR=$'\e[0m'
+ok(){ echo "${GRN}✓${CLR} $*"; }
+warn(){ echo "${YEL}!${CLR} $*"; }
+
+REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+echo "== Preparação do laboratório UC01490 =="
+
+# 1. Docker
+if ! command -v docker >/dev/null 2>&1; then
+  warn "Docker não encontrado. A instalar (pede a password de sudo)..."
+  sudo apt-get update
+  sudo apt-get install -y docker.io docker-compose-plugin
+else
+  ok "Docker já instalado."
+fi
+
+# 2. Utilizador no grupo docker (evita sudo em cada comando)
+if ! id -nG "$USER" | grep -qw docker; then
+  warn "A adicionar '$USER' ao grupo docker..."
+  sudo usermod -aG docker "$USER"
+  warn "Tens de TERMINAR SESSÃO e voltar a entrar (ou reiniciar) para fazer efeito."
+else
+  ok "'$USER' já está no grupo docker."
+fi
+
+# 3. Instalar o comando 'lab'
+sudo ln -sf "$REPO/bin/lab" /usr/local/bin/lab
+sudo chmod +x "$REPO/bin/lab"
+ok "Comando 'lab' instalado."
+
+# 4. Primeiro pull (só o módulo web, o leve)
+warn "A descarregar os alvos web (pode demorar na primeira vez)..."
+docker compose -f "$REPO/modules/web/docker-compose.yml" pull || \
+  warn "O pull falhou — corre 'lab update' quando tiveres melhor rede."
+
+echo
+ok "Pronto. Testa com:  lab start web   e depois   lab check"
+echo "   (se o docker pedir sudo, termina sessão e volta a entrar primeiro)"

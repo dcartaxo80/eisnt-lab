@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# lab — gestor do laboratório UC01490 (EISNT)
+# Uso: lab start <web|api|mobile> | stop | status | check | update
+set -euo pipefail
+
+# Raiz do repo (resolve mesmo via symlink em /usr/local/bin)
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+REPO="$(cd "$(dirname "$SELF")/.." && pwd)"
+MODULES="$REPO/modules"
+
+RED=$'\e[31m'; GRN=$'\e[32m'; YEL=$'\e[33m'; CLR=$'\e[0m'
+ok(){ echo "${GRN}✓${CLR} $*"; }
+warn(){ echo "${YEL}!${CLR} $*"; }
+err(){ echo "${RED}✗${CLR} $*" >&2; }
+
+compose(){ docker compose -f "$MODULES/$1/docker-compose.yml" "${@:2}"; }
+
+valid_module(){
+  case "$1" in web|api|mobile) return 0;; *) return 1;; esac
+}
+
+cmd_start(){
+  local m="${1:-}"
+  valid_module "$m" || { err "Módulo inválido. Usa: web, api ou mobile."; exit 1; }
+  [ -f "$MODULES/$m/docker-compose.yml" ] || { err "O módulo '$m' ainda não está disponível."; exit 1; }
+  warn "A parar outros módulos primeiro (higiene de RAM)..."
+  cmd_stop_quiet
+  echo "A arrancar o módulo '$m'..."
+  compose "$m" up -d
+  ok "Módulo '$m' no ar."
+  cmd_status
+}
+
+cmd_stop_quiet(){
+  for m in web api mobile; do
+    [ -f "$MODULES/$m/docker-compose.yml" ] || continue
+    compose "$m" down >/dev/null 2>&1 || true
+  done
+}
+
+cmd_stop(){ echo "A parar tudo..."; cmd_stop_quiet; ok "Laboratório parado."; }
+
+cmd_status(){
+  echo
+  echo "Alvos a correr:"
+  docker ps --filter "label=eisnt.lab=1" \
+    --format '  {{.Names}}  →  {{.Networks}}  ({{.Status}})' || true
+  echo
+  echo "Endereços dos alvos (quando o módulo web está no ar):"
+  echo "  vetra-web (DVWA)      172.30.0.10   http://172.30.0.10"
+  echo "  vetra-shop (JuiceShop) 172.30.0.20  http://172.30.0.20:3000"
+  echo "  vetra-files           172.30.0.30   http://172.30.0.30"
+  echo
+}
+
+cmd_check(){
+  local up
+  up="$(docker ps --filter "label=eisnt.lab=1" -q | wc -l)"
+  if [ "$up" -gt 0 ]; then
+    ok "Laboratório operacional ($up alvos a correr)."
+    echo "Flag de ativação (submete no CTFd): EISNT{lab_operacional_pronto_a_cacar}"
+  else
+    err "Nenhum alvo a correr. Corre primeiro: lab start web"
+    exit 1
+  fi
+}
+
+cmd_update(){
+  echo "A atualizar o repo e as imagens..."
+  git -C "$REPO" pull --ff-only
+  for m in web api mobile; do
+    [ -f "$MODULES/$m/docker-compose.yml" ] || continue
+    compose "$m" pull || true
+  done
+  ok "Atualizado. Corre 'lab start <módulo>' para a próxima sessão."
+}
+
+case "${1:-}" in
+  start)  cmd_start "${2:-}";;
+  stop)   cmd_stop;;
+  status) cmd_status;;
+  check)  cmd_check;;
+  update) cmd_update;;
+  *) cat <<EOF
+lab — laboratório UC01490 (EISNT)
+
+Uso:
+  lab start web      arranca os alvos web (DVWA, Juice Shop) — sessões 3 e 4
+  lab start api      arranca o crAPI — sessão 5
+  lab start mobile   arranca o MobSF — sessão 6
+  lab stop           pára todos os alvos
+  lab status         mostra o que está no ar e os endereços
+  lab check          valida o lab e dá a flag de ativação
+  lab update         atualiza o repo e as imagens (corre antes de cada sessão)
+EOF
+  ;;
+esac

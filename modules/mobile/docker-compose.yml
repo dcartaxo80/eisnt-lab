@@ -1,0 +1,11 @@
+# Módulo MOBILE — sessão 6 (MobSF)
+# MobSF é uma ferramenta de análise, não um alvo em rede.
+# Acede em http://127.0.0.1:8000  (login por omissão: mobsf / mobsf)
+services:
+  mobsf:
+    image: opensecurity/mobile-security-framework-mobsf:latest   # TODO: fixar por @sha256:<digest>
+    container_name: vetra-mobsf
+    labels: { eisnt.lab: "1" }
+    ports:
+      - "127.0.0.1:8000:8000"   # só em localhost, nunca exposto à rede
+    restart: unless-stopped
