@@ -6,7 +6,7 @@ e depois cada sessão é um comando.
 ## Instalação (uma vez)
 
 ```
-git clone https://github.com/<ORG>/eisnt-lab.git
+git clone https://github.com/dcartaxo80/eisnt-lab.git
 cd eisnt-lab
 ./setup-lab.sh
 ```
