@@ -62,6 +62,10 @@ cmd_status(){
   echo "  vetra-shop (JuiceShop) 172.30.0.20  http://172.30.0.20:3000"
   echo "  vetra-files           172.30.0.30   http://172.30.0.30"
   echo
+  echo "Endereços do crAPI (quando o módulo api está no ar):"
+  echo "  crAPI (app)            http://localhost:8888"
+  echo "  MailHog (email falso)  http://localhost:8025"
+  echo
 }
 
 cmd_check(){
